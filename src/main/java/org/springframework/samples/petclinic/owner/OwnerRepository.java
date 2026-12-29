@@ -16,6 +16,9 @@
 package org.springframework.samples.petclinic.owner;
 
 import java.util.Collection;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -47,13 +50,24 @@ public interface OwnerRepository extends Repository<Owner, Integer> {
 	Collection<Owner> findByLastName(@Param("lastName") String lastName);
 
 	/**
+	 * Retrieve {@link Owner}s from the data store by last name with pagination, returning all owners whose last name
+	 * <i>starts</i> with the given name.
+	 *
+	 * @param lastName Value to search for
+	 * @param pageable Pagination information
+	 * @return a Page of matching {@link Owner}s
+	 */
+	@Transactional(readOnly = true)
+	Page<Owner> findByLastNameStartingWith(String lastName, Pageable pageable);
+
+	/**
 	 * Retrieve an {@link Owner} from the data store by id.
 	 *
 	 * @param id the id to search for
-	 * @return the {@link Owner} if found
+	 * @return an {@link Optional} containing the {@link Owner} if found
 	 */
 	@Transactional(readOnly = true)
-	Owner findById(@Param("id") Integer id);
+	Optional<Owner> findById(Integer id);
 
 	/**
 	 * Save an {@link Owner} to the data store, either inserting or updating it.

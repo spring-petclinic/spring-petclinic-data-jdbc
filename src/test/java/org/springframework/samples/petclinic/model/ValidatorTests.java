@@ -52,7 +52,7 @@ public class ValidatorTests {
 		assertThat(constraintViolations.size()).isEqualTo(1);
 		var violation = constraintViolations.iterator().next();
 		assertThat(violation.getPropertyPath().toString()).isEqualTo("firstName");
-		assertThat(violation.getMessage()).isEqualTo("must not be empty");
+		assertThat(violation.getMessage()).isEqualTo("must not be blank");
 	}
 
 }

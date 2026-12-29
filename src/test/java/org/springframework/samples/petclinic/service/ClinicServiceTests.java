@@ -23,6 +23,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jdbc.test.autoconfigure.DataJdbcTest;
 import org.springframework.context.annotation.ComponentScan;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.samples.petclinic.owner.*;
 import org.springframework.samples.petclinic.vet.SpecialtyRef;
 import org.springframework.samples.petclinic.vet.Vet;
@@ -83,8 +85,17 @@ public class ClinicServiceTests {
 	}
 
 	@Test
+	public void shouldFindOwnersByLastNamePaginated() {
+		Page<Owner> owners = this.owners.findByLastNameStartingWith("Davis", PageRequest.of(0, 5));
+		assertThat(owners.getTotalElements()).isEqualTo(2);
+
+		owners = this.owners.findByLastNameStartingWith("Daviss", PageRequest.of(0, 5));
+		assertThat(owners.isEmpty()).isTrue();
+	}
+
+	@Test
 	public void shouldFindSingleOwner() {
-		Owner owner = this.owners.findById(1);
+		Owner owner = this.owners.findById(1).orElseThrow();
 		assertThat(owner.getLastName()).startsWith("Franklin");
 	}
 
@@ -110,7 +121,7 @@ public class ClinicServiceTests {
 	@Test
 	@Transactional
 	public void shouldUpdateOwner() {
-		Owner owner = this.owners.findById(1);
+		Owner owner = this.owners.findById(1).orElseThrow();
 		String oldLastName = owner.getLastName();
 		String newLastName = oldLastName + "X";
 
@@ -118,7 +129,7 @@ public class ClinicServiceTests {
 		this.owners.save(owner);
 
 		// retrieving new name from database
-		owner = this.owners.findById(1);
+		owner = this.owners.findById(1).orElseThrow();
 		assertThat(owner.getLastName()).isEqualTo(newLastName);
 	}
 
@@ -138,7 +149,7 @@ public class ClinicServiceTests {
 	@Test
 	@Transactional
 	public void shouldInsertPetIntoDatabaseAndGenerateId() {
-		Owner owner6 = this.owners.findById(6);
+		Owner owner6 = this.owners.findById(6).orElseThrow();
 		int found = this.pets.findByOwnerId(6).size();
 
 		Pet pet = new Pet();
@@ -173,6 +184,14 @@ public class ClinicServiceTests {
 		assertThat(vet.getLastName()).isEqualTo("Douglas");
 		assertThat(vet.getNrOfSpecialties()).isEqualTo(2);
 		assertThat(vet.getSpecialties()).containsExactlyInAnyOrder(new SpecialtyRef(3L), new SpecialtyRef(2L));
+	}
+
+	@Test
+	public void shouldFindVetsPaginated() {
+		Page<Vet> firstPage = this.vets.findAll(PageRequest.of(0, 5));
+		assertThat(firstPage.getTotalElements()).isEqualTo(6);
+		assertThat(firstPage.getTotalPages()).isEqualTo(2);
+		assertThat(firstPage.getContent()).hasSize(5);
 	}
 
 	@Test

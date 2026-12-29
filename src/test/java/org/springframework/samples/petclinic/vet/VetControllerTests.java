@@ -15,19 +15,23 @@
  */
 package org.springframework.samples.petclinic.vet;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
-import org.assertj.core.util.Lists;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -59,14 +63,23 @@ public class VetControllerTests {
 		helen.setId(2L);
 		var radiology = new Specialty(1L, "radiology");
 		helen.addSpecialty(radiology);
-		given(this.vets.findAll()).willReturn(Lists.newArrayList(james, helen));
+		var allVets = List.of(james, helen);
+		given(this.vets.findAll()).willReturn(allVets);
+		given(this.vets.findAll(any(Pageable.class))).willReturn(new PageImpl<>(allVets));
 		given(this.specialties.findById(1L)).willReturn(radiology);
 	}
 
 	@Test
 	public void testShowVetListHtml() throws Exception {
-		mockMvc.perform(get("/vets.html")).andExpect(status().isOk()).andExpect(model().attributeExists("vets"))
+		mockMvc.perform(get("/vets.html?page=1")).andExpect(status().isOk())
+				.andExpect(model().attributeExists("listVets", "currentPage", "totalPages", "totalItems"))
 				.andExpect(view().name("vets/vetList"));
+	}
+
+	@Test
+	public void testShowVetListOutOfBoundsPageRedirects() throws Exception {
+		mockMvc.perform(get("/vets.html?page=99")).andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/vets.html?page=1"));
 	}
 
 	@Test

@@ -15,12 +15,15 @@
  */
 package org.springframework.samples.petclinic.owner;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import org.assertj.core.util.Lists;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,10 +56,14 @@ public class PetControllerTests {
 	@BeforeEach
 	public void setup() {
 		var cat = new PetType(3L, "hamster");
-		given(this.pets.findPetTypes()).willReturn(Lists.newArrayList(cat));
-		given(this.owners.findById(TEST_OWNER_ID)).willReturn(new Owner());
-		given(this.pets.findById(TEST_PET_ID)).willReturn(new Pet());
-
+		var owner = new Owner();
+		owner.setId(TEST_OWNER_ID);
+		var pet = new Pet();
+		pet.setId(TEST_PET_ID);
+		pet.setOwner(owner);
+		given(this.pets.findPetTypes()).willReturn(List.of(cat));
+		given(this.owners.findById(TEST_OWNER_ID)).willReturn(Optional.of(owner));
+		given(this.pets.findById(TEST_PET_ID)).willReturn(pet);
 	}
 
 	@Test
@@ -70,7 +77,8 @@ public class PetControllerTests {
 		mockMvc
 				.perform(post("/owners/{ownerId}/pets/new", TEST_OWNER_ID).param("name", "Betty").param("type", "1")
 						.param("birthDate", "2015-02-12"))
-				.andExpect(status().is3xxRedirection()).andExpect(view().name("redirect:/owners/{ownerId}"));
+				.andExpect(status().is3xxRedirection()).andExpect(view().name("redirect:/owners/{ownerId}"))
+				.andExpect(flash().attribute("message", "New Pet has been Added"));
 	}
 
 	@Test
@@ -85,6 +93,16 @@ public class PetControllerTests {
 	}
 
 	@Test
+	public void testProcessCreationFormWithFutureBirthDate() throws Exception {
+		String futureDate = LocalDate.now().plusDays(1).toString();
+		mockMvc
+				.perform(post("/owners/{ownerId}/pets/new", TEST_OWNER_ID).param("name", "Betty").param("type", "1")
+						.param("birthDate", futureDate))
+				.andExpect(model().attributeHasFieldErrors("pet", "birthDate")).andExpect(status().isOk())
+				.andExpect(view().name("pets/createOrUpdatePetForm"));
+	}
+
+	@Test
 	public void testInitUpdateForm() throws Exception {
 		mockMvc.perform(get("/owners/{ownerId}/pets/{petId}/edit", TEST_OWNER_ID, TEST_PET_ID)).andExpect(status().isOk())
 				.andExpect(model().attributeExists("pet")).andExpect(view().name("pets/createOrUpdatePetForm"));
@@ -95,7 +113,8 @@ public class PetControllerTests {
 		mockMvc
 				.perform(post("/owners/{ownerId}/pets/{petId}/edit", TEST_OWNER_ID, TEST_PET_ID).param("name", "Betty")
 						.param("type", "1").param("birthDate", "2015-02-12"))
-				.andExpect(status().is3xxRedirection()).andExpect(view().name("redirect:/owners/{ownerId}"));
+				.andExpect(status().is3xxRedirection()).andExpect(view().name("redirect:/owners/{ownerId}"))
+				.andExpect(flash().attribute("message", "Pet details has been edited"));
 	}
 
 	@Test
@@ -105,6 +124,17 @@ public class PetControllerTests {
 						.param("birthDate", "2015/02/12"))
 				.andExpect(model().attributeHasNoErrors("owner")).andExpect(model().attributeHasErrors("pet"))
 				.andExpect(status().isOk()).andExpect(view().name("pets/createOrUpdatePetForm"));
+	}
+
+	@Test
+	public void testInitUpdateFormRejectsPetOwnedByAnotherOwner() {
+		var otherOwner = new Owner();
+		otherOwner.setId(2);
+		given(this.owners.findById(2)).willReturn(Optional.of(otherOwner));
+
+		assertThatThrownBy(() -> mockMvc.perform(get("/owners/{ownerId}/pets/{petId}/edit", 2, TEST_PET_ID)))
+				.hasRootCauseInstanceOf(IllegalArgumentException.class)
+				.hasRootCauseMessage("Pet with id 1 not found for owner with id 2.");
 	}
 
 }

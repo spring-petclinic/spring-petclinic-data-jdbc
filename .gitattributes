@@ -1,0 +1,5 @@
+/mvnw           text eol=lf
+*.cmd           text eol=crlf
+*.java          text eol=lf
+
+src/main/resources/static/resources/css/petclinic.css linguist-generated=true
