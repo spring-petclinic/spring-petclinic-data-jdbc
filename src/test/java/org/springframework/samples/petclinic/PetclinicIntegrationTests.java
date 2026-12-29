@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.samples.petclinic.vet.VetRepository;
-import org.springframework.test.context.junit4.SpringRunner;
 
 @SpringBootTest
 public class PetclinicIntegrationTests {
@@ -28,7 +27,7 @@ public class PetclinicIntegrationTests {
 	private VetRepository vets;
 
 	@Test
-	public void testFindAll() throws Exception {
+	public void testFindAll() {
 		vets.findAll();
 		vets.findAll(); // served from cache
 	}
