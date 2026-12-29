@@ -15,8 +15,9 @@
  */
 package org.springframework.samples.petclinic.owner;
 
-import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.springframework.data.annotation.Id;
 
 /**
@@ -33,20 +34,24 @@ public class Owner {
 	@Id
 	private Integer id;
 
-	@NotEmpty
+	@NotBlank
+	@Size(max = 30)
 	private String firstName;
 
-	@NotEmpty
+	@NotBlank
+	@Size(max = 30)
 	private String lastName;
 
-	@NotEmpty
+	@NotBlank
+	@Size(max = 255)
 	private String address;
 
-	@NotEmpty
+	@NotBlank
+	@Size(max = 80)
 	private String city;
 
-	@NotEmpty
-	@Digits(fraction = 0, integer = 10)
+	@NotBlank
+	@Pattern(regexp = "\\d{10}", message = "{telephone.invalid}")
 	private String telephone;
 
 	public Integer getId() {

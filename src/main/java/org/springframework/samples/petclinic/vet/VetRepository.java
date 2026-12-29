@@ -18,6 +18,8 @@ package org.springframework.samples.petclinic.vet;
 import java.util.List;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataAccessException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,11 +40,21 @@ public interface VetRepository extends Repository<Vet, Long> {
 	/**
 	 * Retrieve all <code>Vet</code>s from the data store.
 	 *
-	 * @return a <code>Collection</code> of <code>Vet</code>s
+	 * @return a <code>List</code> of <code>Vet</code>s
 	 */
 	@Transactional(readOnly = true)
 	@Cacheable("vets")
 	@Query("select * from vet order by id desc")
 	List<Vet> findAll() throws DataAccessException;
+
+	/**
+	 * Retrieve a page of <code>Vet</code>s from the data store.
+	 *
+	 * @param pageable pagination information
+	 * @return a <code>Page</code> of <code>Vet</code>s
+	 */
+	@Transactional(readOnly = true)
+	@Cacheable("vets")
+	Page<Vet> findAll(Pageable pageable) throws DataAccessException;
 
 }

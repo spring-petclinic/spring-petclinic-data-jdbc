@@ -16,7 +16,9 @@
 package org.springframework.samples.petclinic.owner;
 
 import jakarta.validation.Valid;
+import java.time.LocalDate;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.samples.petclinic.visit.Visit;
 import org.springframework.samples.petclinic.visit.VisitRepository;
 import org.springframework.stereotype.Controller;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * @author Juergen Hoeller
@@ -51,7 +54,7 @@ class VisitController {
 
 	@InitBinder
 	public void setAllowedFields(WebDataBinder dataBinder) {
-		dataBinder.setDisallowedFields("id");
+		dataBinder.setAllowedFields("date", "description");
 	}
 
 	/**
@@ -59,35 +62,59 @@ class VisitController {
 	 * Since we do not use the session scope, make sure that Pet object always has an id (Even though id is not part of
 	 * the form fields)
 	 *
+	 * @param ownerId - owner id
 	 * @param petId - pet id
-	 * @return Pet
+	 * @param model - model map
+	 * @return Visit
 	 */
 	@ModelAttribute("visit")
-	public Visit loadPetWithVisit(@PathVariable("petId") Integer petId, Map<String, Object> model) {
+	public Visit loadPetWithVisit(@PathVariable("ownerId") int ownerId, @PathVariable("petId") Integer petId,
+			Map<String, Object> model) {
+		var owner = this.owners.findById(ownerId).orElseThrow(() -> new IllegalArgumentException(
+				"Owner not found with id: " + ownerId + ". Please ensure the ID is correct "));
 		var pet = this.pets.findById(petId);
+		if (pet == null || !Objects.equals(pet.getOwner(), ownerId)) {
+			throw new IllegalArgumentException("Pet with id " + petId + " not found for owner with id " + ownerId + ".");
+		}
 		model.put("pet", pet);
-		model.put("owner", this.owners.findById(pet.getOwner()));
+		model.put("petType", pet.getType() != null ? this.pets.findPetType(pet.getType()) : null);
+		model.put("owner", owner);
 		Visit visit = new Visit();
+		visit.setPetId(petId);
 		model.put("visit", visit);
 		model.put("petVisits", this.visits.findByPetId(petId));
 		return visit;
 	}
 
+	@ModelAttribute("minVisitDate")
+	public LocalDate minVisitDate() {
+		return LocalDate.now().plusDays(1);
+	}
+
 	// Spring MVC calls method loadPetWithVisit(...) before initNewVisitForm is called
-	@GetMapping("/owners/*/pets/{petId}/visits/new")
-	public String initNewVisitForm(@PathVariable("petId") Long petId, Map<String, Object> model) {
+	@GetMapping("/owners/{ownerId}/pets/{petId}/visits/new")
+	public String initNewVisitForm() {
 		return "pets/createOrUpdateVisitForm";
 	}
 
 	// Spring MVC calls method loadPetWithVisit(...) before processNewVisitForm is called
 	@PostMapping("/owners/{ownerId}/pets/{petId}/visits/new")
-	public String processNewVisitForm(@Valid Visit visit, BindingResult result) {
+	public String processNewVisitForm(@PathVariable("petId") Integer petId, @Valid Visit visit, BindingResult result,
+			RedirectAttributes redirectAttributes) {
+		if (visit.getDate() == null) {
+			result.rejectValue("date", "required", "required");
+		} else if (!visit.getDate().isAfter(LocalDate.now())) {
+			result.rejectValue("date", "typeMismatch.visitDate");
+		}
+
 		if (result.hasErrors()) {
 			return "pets/createOrUpdateVisitForm";
-		} else {
-			this.visits.save(visit);
-			return "redirect:/owners/{ownerId}";
 		}
+
+		visit.setPetId(petId);
+		this.visits.save(visit);
+		redirectAttributes.addFlashAttribute("message", "Your visit has been booked");
+		return "redirect:/owners/{ownerId}";
 	}
 
 }

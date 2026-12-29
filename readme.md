@@ -32,6 +32,12 @@ Integration tests rely on Testcontainers and require a running Docker daemon:
 ./mvnw package
 ```
 
+To recompile the SCSS stylesheets into `src/main/resources/static/resources/css/petclinic.css`:
+
+```bash
+./mvnw generate-resources -Pcss
+```
+
 ## Understanding the Spring Petclinic application with a few diagrams
 
 [See the presentation here](https://fr.slideshare.net/AntoineRey/spring-framework-petclinic-sample-application)

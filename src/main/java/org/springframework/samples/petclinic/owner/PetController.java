@@ -16,7 +16,9 @@
 package org.springframework.samples.petclinic.owner;
 
 import jakarta.validation.Valid;
+import java.time.LocalDate;
 import java.util.Collection;
+import java.util.Objects;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.ModelMap;
 import org.springframework.util.StringUtils;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * @author Juergen Hoeller
@@ -55,17 +58,32 @@ class PetController {
 
 	@ModelAttribute("owner")
 	public Owner findOwner(@PathVariable("ownerId") int ownerId) {
-		return this.owners.findById(ownerId);
+		return this.owners.findById(ownerId).orElseThrow(() -> new IllegalArgumentException(
+				"Owner not found with id: " + ownerId + ". Please ensure the ID is correct "));
+	}
+
+	@ModelAttribute("pet")
+	public Pet findPet(@PathVariable("ownerId") int ownerId,
+			@PathVariable(name = "petId", required = false) Integer petId) {
+		if (petId == null) {
+			return new Pet();
+		}
+		var pet = this.pets.findById(petId);
+		if (pet == null || !Objects.equals(pet.getOwner(), ownerId)) {
+			throw new IllegalArgumentException("Pet with id " + petId + " not found for owner with id " + ownerId + ".");
+		}
+		return pet;
 	}
 
 	@InitBinder("owner")
 	public void initOwnerBinder(WebDataBinder dataBinder) {
-		dataBinder.setDisallowedFields("id");
+		dataBinder.setAllowedFields("firstName", "lastName", "address", "city", "telephone");
 	}
 
 	@InitBinder("pet")
 	public void initPetBinder(WebDataBinder dataBinder) {
 		dataBinder.setValidator(new PetValidator());
+		dataBinder.setAllowedFields("name", "birthDate", "type");
 	}
 
 	@GetMapping("/pets/new")
@@ -77,40 +95,58 @@ class PetController {
 	}
 
 	@PostMapping("/pets/new")
-	public String processCreationForm(Owner owner, @Valid Pet pet, BindingResult result, ModelMap model) {
-		if (StringUtils.hasLength(pet.getName()) && pet.isNew()
-				&& !pets.findByOwnerIdAndName(owner.getId(), pet.getName()).isEmpty()) {
+	public String processCreationForm(Owner owner, @Valid Pet pet, BindingResult result,
+			RedirectAttributes redirectAttributes) {
+		if (StringUtils.hasText(pet.getName()) && pet.isNew()
+				&& !this.pets.findByOwnerIdAndName(owner.getId(), pet.getName()).isEmpty()) {
 			result.rejectValue("name", "duplicate", "already exists");
 		}
-		pet.setOwner(owner);
-		if (result.hasErrors()) {
-			model.put("pet", pet);
-			return VIEWS_PETS_CREATE_OR_UPDATE_FORM;
-		} else {
-			this.pets.save(pet);
-			return "redirect:/owners/{ownerId}";
+
+		LocalDate currentDate = LocalDate.now();
+		if (pet.getBirthDate() != null && pet.getBirthDate().isAfter(currentDate)) {
+			result.rejectValue("birthDate", "typeMismatch.birthDate");
 		}
+
+		if (result.hasErrors()) {
+			return VIEWS_PETS_CREATE_OR_UPDATE_FORM;
+		}
+
+		pet.setOwner(owner);
+		this.pets.save(pet);
+		redirectAttributes.addFlashAttribute("message", "New Pet has been Added");
+		return "redirect:/owners/{ownerId}";
 	}
 
 	@GetMapping("/pets/{petId}/edit")
-	public String initUpdateForm(@PathVariable("petId") int petId, ModelMap model) {
-		var pet = this.pets.findById(petId);
-		model.put("pet", pet);
-		model.put("owner", this.owners.findById(pet.getOwner()));
+	public String initUpdateForm() {
 		return VIEWS_PETS_CREATE_OR_UPDATE_FORM;
 	}
 
 	@PostMapping("/pets/{petId}/edit")
-	public String processUpdateForm(@Valid Pet pet, BindingResult result, Owner owner, ModelMap model) {
-		if (result.hasErrors()) {
-			pet.setOwner(owner);
-			model.put("pet", pet);
-			return VIEWS_PETS_CREATE_OR_UPDATE_FORM;
-		} else {
-			pet.setOwner(owner);
-			this.pets.save(pet);
-			return "redirect:/owners/{ownerId}";
+	public String processUpdateForm(@Valid Pet pet, BindingResult result, Owner owner,
+			RedirectAttributes redirectAttributes) {
+		String petName = pet.getName();
+		if (StringUtils.hasText(petName)) {
+			boolean duplicate = this.pets.findByOwnerIdAndName(owner.getId(), petName).stream()
+					.anyMatch(existing -> !Objects.equals(existing.getId(), pet.getId()));
+			if (duplicate) {
+				result.rejectValue("name", "duplicate", "already exists");
+			}
 		}
+
+		LocalDate currentDate = LocalDate.now();
+		if (pet.getBirthDate() != null && pet.getBirthDate().isAfter(currentDate)) {
+			result.rejectValue("birthDate", "typeMismatch.birthDate");
+		}
+
+		if (result.hasErrors()) {
+			return VIEWS_PETS_CREATE_OR_UPDATE_FORM;
+		}
+
+		pet.setOwner(owner);
+		this.pets.save(pet);
+		redirectAttributes.addFlashAttribute("message", "Pet details has been edited");
+		return "redirect:/owners/{ownerId}";
 	}
 
 }
